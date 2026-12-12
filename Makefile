@@ -66,38 +66,16 @@ ZIP = build/petscii-robots-bbc.zip
 zip: ssd tools/make_zip.py tools/dist_run.sh README.md LICENSE
 	$(PYTHON) tools/make_zip.py $(ZIP)
 
-# make release                  the zip, named with the version, plus VERSION.txt inside it
-#                               and SHA256SUMS -> build/release/ (committed tree only)
-# make publish TAG=v0.1.0-rc1   tag it, push the tag, and a GitHub release with those files
-#                               (gh, logged in); a "-" in the tag makes it a pre-release.
-#                               The release notes are that tag's "## vX.Y.Z" section of
-#                               CHANGELOG.md. DRY=1 prints what it would do.
-# The version is `git describe`: the tag itself on a tagged commit, else tag-N-gHASH.
-
-VERSION := $(shell git describe --tags --always 2>/dev/null)
-
-# The release notes are the "## <TAG>" section of CHANGELOG.md (to the next "## "); publish
-# refuses a tag with no section. CHANGELOG.md is kept by hand, newest version first.
-NOTES = awk -v t='$(TAG)' '$$0 ~ "^\#\# \\[?" t "\\]?( |$$)" {p=1; next} /^\#\# /{p=0} p' CHANGELOG.md
-
-release: ## versioned zip + SHA256SUMS -> build/release/ (refuses uncommitted changes)
-	@git diff --quiet HEAD -- || { echo "release: uncommitted changes - commit first"; exit 1; }
-	$(MAKE) zip
-	@rm -rf build/release && mkdir -p build/release
-	@printf '%s\n' "petscii-robots-bbc $(VERSION)" "commit $$(git rev-parse HEAD)" "built $$(date -u +%Y-%m-%dT%H:%MZ)" > build/release/VERSION.txt
-	@cp $(ZIP) build/release/petscii-robots-bbc-$(VERSION).zip
-	@$(ZIPTOOL) -j -X -q build/release/petscii-robots-bbc-$(VERSION).zip build/release/VERSION.txt
-	cd build/release && sha256sum *.zip > SHA256SUMS
-	@ls -l build/release
-
-publish: ## tag TAG=vX.Y.Z[-rcN], push it, and attach build/release/ to a GitHub release (gh)
-	@test -n "$(TAG)" || { echo "publish: TAG=vX.Y.Z[-rcN] needed"; exit 1; }
-	@git diff --quiet HEAD -- || { echo "publish: uncommitted changes - commit first"; exit 1; }
-	@git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null && { echo "publish: tag $(TAG) exists"; exit 1; } || true
-	@$(NOTES) | grep -q '[^[:space:]]' || { echo "publish: CHANGELOG.md has no '## $(TAG)' section with text in it"; exit 1; }
-	$(if $(DRY),@echo "would: git tag $(TAG); make release; git push origin $(TAG); gh release create $(TAG) build/release/*.zip build/release/SHA256SUMS --title $(TAG) --notes-file <the '## $(TAG)' section of CHANGELOG.md> $(if $(findstring -,$(TAG)),--prerelease)"; echo "---- release notes ----"; $(NOTES),\
-	  git tag $(TAG) && $(MAKE) release && $(NOTES) > build/release/NOTES.md && git push origin $(TAG) && \
-	  gh release create $(TAG) build/release/*.zip build/release/SHA256SUMS --title $(TAG) --notes-file build/release/NOTES.md $(if $(findstring -,$(TAG)),--prerelease))
+# --- Releases: the shared rules in rad-tools/release.mk (make release, make publish TAG=vX.Y.Z; see its header) ---
+RELEASE_NAME    := petscii-robots-bbc
+RELEASE_ZIPS    := $(ZIP)
+RELEASE_ZIPCMD  := $(ZIPTOOL)
+RAD_TOOLS ?= ../../tools/rad-tools
+-include $(RAD_TOOLS)/release.mk
+ifeq ($(wildcard $(RAD_TOOLS)/release.mk),)
+release publish:
+	@echo "$@: needs the rad-tools folder next to the ports' folder (or RAD_TOOLS=/path/to/rad-tools)" >&2; exit 1
+endif
 
 test: all build/loader.bin
 	$(PYTHON) tools/render_test.py
