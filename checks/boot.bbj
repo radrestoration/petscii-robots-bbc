@@ -1,0 +1,11 @@
+# PETSCII Robots (BBC Master): title, Return for the game, the first map, one step right
+machine master
+boot build/robots.ssd
+at 30
+shot title
+key RETURN 0.2
+at 100
+shot map
+key L 1
+at 105
+shot moved
