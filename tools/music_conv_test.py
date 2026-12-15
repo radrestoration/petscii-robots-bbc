@@ -7,8 +7,10 @@ import os, subprocess, sys, tempfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(R, 'tools'))
 from sim6502 import CPU
-import music_conv
-C65 = os.path.expanduser('~/retro/emulators/cc65')
+import music_conv, radtools
+CC65_HOME = os.path.expanduser(os.environ.get('CC65_HOME', ''))     # cc65 as the Makefile finds it: CA65/LD65, else CC65_HOME/bin, else PATH
+CA65 = os.environ.get('CA65') or (os.path.join(CC65_HOME, 'bin', 'ca65') if CC65_HOME else 'ca65')
+LD65 = os.environ.get('LD65') or (os.path.join(CC65_HOME, 'bin', 'ld65') if CC65_HOME else 'ld65')
 D = open(os.path.join(R, 'upstream', 'c64', 'music.c64'), 'rb').read(); N = len(D) - 2
 HARNESS = '''GFXBANK = 5
 DATABANK = 4
@@ -38,10 +40,10 @@ def build():
     open(t + '/h.s', 'w').write(HARNESS)
     open(t + '/h.cfg', 'w').write('MEMORY { V: start=$1200, size=$0400, file=""; C: start=$3000, size=$2000, file="%O-c.bin"; G: start=$8000, size=$4000, file="%O-g.bin"; }\n'
                                   'SEGMENTS { CODE: load=C, type=rw; GFX: load=G, type=rw, align=256; HALVARS: load=V, type=bss; }\n')
-    env = dict(os.environ, CC65_HOME=C65)
-    I = ['-I', os.path.join(R, 'build', 'data'), '-I', os.path.join(R, 'source', 'platform', 'bbc')]
-    subprocess.check_call([C65 + '/bin/ca65', '-g', '-t', 'none'] + I + ['-o', t + '/h.o', t + '/h.s'], env=env)
-    subprocess.check_call([C65 + '/bin/ld65', '-C', t + '/h.cfg', '-o', t + '/h', t + '/h.o', '--dbgfile', t + '/h.dbg'], env=env)
+    env = dict(os.environ)
+    I = ['-I', os.path.join(R, 'build', 'data'), '-I', os.path.join(R, 'source', 'platform', 'bbc'), '-I', radtools.path('c64-on-bbc', 'hal')]
+    subprocess.check_call([CA65, '-g', '-t', 'none'] + I + ['-o', t + '/h.o', t + '/h.s'], env=env)
+    subprocess.check_call([LD65, '-C', t + '/h.cfg', '-o', t + '/h', t + '/h.o', '--dbgfile', t + '/h.dbg'], env=env)
     sym = {}
     for l in open(t + '/h.dbg'):
         if l.startswith('sym') and 'name="' in l and 'val=0x' in l:

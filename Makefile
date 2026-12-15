@@ -11,6 +11,11 @@ LD65 ?= $(CC65_HOME)/bin/ld65
 endif
 CA65 ?= ca65
 LD65 ?= ld65
+override CA65 := $(call tilde,$(CA65))
+override LD65 := $(call tilde,$(LD65))
+export CA65 LD65                # the music tests assemble with these too
+# the SID -> SN converter the music uses (sidsn.s) is in rad-tools
+RAD_HAL = $(if $(RAD_TOOLS),$(RAD_TOOLS)/c64-on-bbc/hal,$(error needs rad-tools (RAD_TOOLS=/path/to/rad-tools in tools.cfg, or a tools/rad-tools folder beside the ports)))
 PYTHON ?= python3 -I
 ZIPTOOL ?= zip
 
@@ -39,7 +44,7 @@ build/data/palette.inc build/data/scr_text.inc build/data/scr_color.inc build/da
 build/data/music_core.inc build/data/music_tab.inc build/data/music_meta.inc: tools/music_port.py tools/sim6502.py upstream/c64/music.c64
 	@mkdir -p build/data
 	$(PYTHON) tools/music_port.py
-build/data/music_conv.inc: tools/music_conv.py
+build/data/sidsn.inc: tools/music_conv.py
 	@mkdir -p build/data
 	$(PYTHON) tools/music_conv.py
 build/data/sound.inc: tools/make_sound.py upstream/Plus4/SOUND.ASM
@@ -47,9 +52,9 @@ build/data/sound.inc: tools/make_sound.py upstream/Plus4/SOUND.ASM
 	$(PYTHON) tools/make_sound.py
 
 all: build/robots-mid.bin
-build/robots-mid.bin: $(SRC) source/bbc.cfg build/data/palette.inc build/data/scr_text.inc build/data/scr_color.inc build/data/sound.inc build/data/tile_meta.inc build/data/tile_kind.inc build/data/music_core.inc build/data/music_tab.inc build/data/music_meta.inc build/data/music_conv.inc
+build/robots-mid.bin: $(SRC) source/bbc.cfg build/data/palette.inc build/data/scr_text.inc build/data/scr_color.inc build/data/sound.inc build/data/tile_meta.inc build/data/tile_kind.inc build/data/music_core.inc build/data/music_tab.inc build/data/music_meta.inc build/data/sidsn.inc
 	@mkdir -p build
-	$(CA65) -g -t none -I build/data -I source --bin-include-dir build/data -o build/robots.o source/robots.s
+	$(CA65) -g -t none -I build/data -I source -I $(RAD_HAL) --bin-include-dir build/data -o build/robots.o source/robots.s
 	$(LD65) -C source/bbc.cfg -o build/robots build/robots.o -m build/robots.map --dbgfile build/robots.dbg
 	@ls -l build/robots-*.bin
 

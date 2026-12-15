@@ -247,7 +247,9 @@ the effects are the Plus4 version's). Nothing was re-composed or re-implemented:
   translation side by side and compares the 25 SID registers after every frame: identical for the full length of all 8 songs
   (up to 23,426 frames). The player reads 32 bytes past its 96-entry frequency table (note numbers reach 127); songs 0, 3 and 4 do
   this, so those bytes are kept.
-- `tools/music_conv.py` is the model of the SID -> SN76489 conversion, `platform/bbc/music.s` the 6502 version
+- `tools/music_conv.py` is the model of the SID -> SN76489 conversion, rad-tools `c64-on-bbc/hal/sidsn.s` (included by
+  `platform/bbc/music.s`, with the level songs' gain and the sound effects' channels switched on) the 6502 version; both are
+  shared with other ports, and `music_conv.py` adds this game's gain to rad-tools `c64-on-bbc/sidsn.py`
   (`tools/music_conv_test.py`: write for write identical to the model over the real register streams). Pitch: the SID frequency
   register converted to the SN's 10-bit period (K / F, PAL clock - the song's note table is tuned for it, A4 = 440.09 Hz; worst
   error 22 cents, at the highest notes, from the SN's integer period). The SN cannot go below 122 Hz: lower notes are folded up
